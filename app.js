@@ -248,13 +248,13 @@ function coupleParts() {
         return {
             images: [COUPLE.together],
             who: 'the couple (the man and the woman) shown in the provided photo',
-            lock: 'Keep BOTH people EXACTLY as in the provided photo: same faces, facial features, bone structure, eye shape, nose, skin tone, hairline, body proportions and any hijab. They must be clearly recognizable as the same two people.'
+            lock: 'Keep BOTH people EXACTLY as in the provided photo: same faces, facial features, bone structure, eye shape, nose, skin tone, hairline, body proportions and any hijab. They must be clearly recognizable as the same two people. Use the reference photo(s) ONLY for the identity of the people. Do NOT copy anything else from them: no props or objects they hold (umbrella, flowers, bag, phone), no clothing or accessories (except hijab), no background, no lighting. Keep the natural hair color exactly as in the photo. Outfits, props and setting come ONLY from the instructions below.'
         };
     }
     return {
         images: [COUPLE.man, COUPLE.woman],
         who: 'the man from the FIRST image and the woman from the SECOND image, together as a couple',
-        lock: 'Keep BOTH people EXACTLY as in their photos: the man exactly as in the first image and the woman exactly as in the second image. Same faces, facial features, bone structure, eye shape, nose, skin tone, hairline and any hijab. They must be clearly recognizable as the same two people.'
+        lock: 'Keep BOTH people EXACTLY as in their photos: the man exactly as in the first image and the woman exactly as in the second image. Same faces, facial features, bone structure, eye shape, nose, skin tone, hairline and any hijab. They must be clearly recognizable as the same two people. Use the reference photo(s) ONLY for the identity of the people. Do NOT copy anything else from them: no props or objects they hold (umbrella, flowers, bag, phone), no clothing or accessories (except hijab), no background, no lighting. Keep the natural hair color exactly as in the photo. Outfits, props and setting come ONLY from the instructions below.'
     };
 }
 
