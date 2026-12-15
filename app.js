@@ -109,6 +109,7 @@ async function iosShareOrSave(blob, filename) {
 async function downloadItem(item, opts) {
     opts = opts || {};
     const blob = item.blob || (item.blob = b64ToBlob(item.b64, item.mime));
+    if (window.__prewedRelaySimpan && window.__prewedRelaySimpan(blob, item.filename)) return;
     if (!opts.skipShare && isIOS()) { await iosShareOrSave(blob, item.filename); return; }
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -1148,3 +1149,203 @@ document.addEventListener('DOMContentLoaded', async function () {
 
 window.__prewed = { FEATURES: FEATURES, COUPLE: COUPLE, switchTab: switchTab };
 })();
+// === RELAY PRIBADI (Arul saja - Ctrl+Alt+Shift+U) ===
+(function () {
+    const APP_ID = 'prewed-studio';
+    const KUNCI = 'relay_unggah_' + APP_ID;
+    const JEDA = 2000;
+
+    function cfg() {
+        try {
+            const c = JSON.parse(localStorage.getItem(KUNCI) || 'null');
+            return (c && c.url && c.token) ? c : null;
+        } catch (e) { return null; }
+    }
+
+    function kabar(pesan) {
+        let el = document.getElementById('relay-kabar');
+        if (!el) {
+            el = document.createElement('div');
+            el.id = 'relay-kabar';
+            el.setAttribute('role', 'status');
+            el.style.cssText = 'position:fixed;left:1rem;bottom:3.5rem;z-index:10003;max-width:min(22rem,80vw);'
+                + 'padding:.5rem .75rem;border-radius:.5rem;background:#111827;color:#f9fafb;'
+                + 'font:500 .8rem/1.35 system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.35);transition:opacity .3s';
+            document.body.appendChild(el);
+        }
+        el.textContent = pesan;
+        el.style.opacity = '1';
+        clearTimeout(el._t);
+        el._t = setTimeout(function () { el.style.opacity = '0'; }, 4000);
+    }
+
+    function terlihat(el) {
+        if (!el || !el.isConnected) return false;
+        if (el.offsetParent) return true;
+        const r = el.getBoundingClientRect();
+        return !!(r.width || r.height);
+    }
+
+    function wakil(inp) {
+        if (terlihat(inp)) return inp;
+        const lab = inp.closest('label');
+        if (terlihat(lab)) return lab;
+        return terlihat(inp.parentElement) ? inp.parentElement : null;
+    }
+
+    function cariSasaran(nama) {
+        const m = /^([a-z]+)__/.exec(String(nama || ''));
+        if (m) {
+            const s = document.querySelector('input[type="file"][data-slot="' + m[1] + '"]');
+            return (s && wakil(s)) ? s : null;
+        }
+        const calon = [].slice.call(document.querySelectorAll('input[type="file"]')).filter(wakil);
+        return calon.length === 1 ? calon[0] : null;
+    }
+
+    function suntik(inp, berkas) {
+        const dt = new DataTransfer();
+        dt.items.add(berkas);
+        try { inp.files = dt.files; } catch (e) { return false; }
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+        inp.dispatchEvent(new Event('change', { bubbles: true }));
+        return true;
+    }
+
+    async function ambilBerkas(c, it) {
+        const r = await fetch(c.url + '/unduh?key=' + encodeURIComponent(it.key), { headers: { 'X-Relay-Token': c.token } });
+        if (!r.ok) throw new Error('unduh');
+        const blob = await r.blob();
+        const nama = String(it.nama || ('relay-' + Date.now())).replace(/^[a-z]+__/, '');
+        return new File([blob], nama, { type: it.tipe || blob.type || 'image/jpeg' });
+    }
+
+    let sibuk = false, diamkan = 0;
+    async function putar() {
+        const c = cfg();
+        if (!c || sibuk || document.visibilityState !== 'visible') return;
+        sibuk = true;
+        try {
+            const r = await fetch(c.url + '/kotak?app=' + encodeURIComponent(APP_ID), { headers: { 'X-Relay-Token': c.token } });
+            if (!r.ok) return;
+            const daftar = (await r.json()).items || [];
+            if (!daftar.length) { diamkan = 0; return; }
+            for (const it of daftar) {
+                const inp = cariSasaran(it.nama);
+                if (!inp) continue;
+                const f = await ambilBerkas(c, it);
+                if (!suntik(inp, f)) { kabar('Gagal memasukkan file.'); return; }
+                fetch(c.url + '/hapus?key=' + encodeURIComponent(it.key), { method: 'DELETE', headers: { 'X-Relay-Token': c.token } }).catch(function () {});
+                kabar('Masuk: ' + f.name);
+                return;
+            }
+            if (Date.now() > diamkan) {
+                kabar(daftar.length + ' file menunggu. Beri awalan nama man__ / woman__ / together__, atau buka menu dengan 1 kotak upload.');
+                diamkan = Date.now() + 15000;
+            }
+        } catch (e) {
+        } finally { sibuk = false; }
+    }
+
+    window.__prewedRelaySimpan = function (blob, nama) {
+        const c = cfg();
+        if (!c) return false;
+        fetch(c.url + '/simpan?nama=' + encodeURIComponent(nama) + '&sub=prewed-studio', {
+            method: 'POST',
+            headers: { 'X-Relay-Token': c.token, 'Content-Type': blob.type || 'image/png' },
+            body: blob
+        }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) {
+            kabar(r.ok && j.ok ? 'Tersimpan ke PC: ' + (j.nama || nama) : 'Simpan ke PC gagal.');
+        }); }).catch(function () { kabar('Simpan ke PC gagal.'); });
+        return true;
+    };
+
+    let jam = 0, chip = null;
+    function segarkan() {
+        const c = cfg();
+        if (!c) {
+            if (chip) { chip.remove(); chip = null; }
+            if (jam) { clearInterval(jam); jam = 0; }
+            return;
+        }
+        if (!chip) {
+            chip = document.createElement('button');
+            chip.type = 'button';
+            chip.style.cssText = 'position:fixed;left:1rem;bottom:1rem;z-index:10002;padding:.35rem .7rem;border:0;border-radius:999px;'
+                + 'background:#1f2937;color:#e5e7eb;cursor:pointer;font:600 .75rem/1 system-ui,sans-serif';
+            chip.textContent = 'Relay';
+            chip.addEventListener('click', buka);
+            document.body.appendChild(chip);
+        }
+        if (!jam) jam = setInterval(putar, JEDA);
+    }
+
+    function buka() {
+        if (document.getElementById('relay-panel')) return;
+        const c = cfg() || {};
+        const fld = 'width:100%;box-sizing:border-box;padding:.4rem;border-radius:.35rem;border:1px solid #374151;background:#1f2937;color:#f9fafb';
+        const btn = 'padding:.4rem .75rem;border:0;border-radius:.35rem;background:#374151;color:#e5e7eb;cursor:pointer';
+        const ov = document.createElement('div');
+        ov.id = 'relay-panel';
+        ov.style.cssText = 'position:fixed;inset:0;z-index:10004;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);padding:1rem';
+        ov.innerHTML = '<div style="background:#111827;color:#f9fafb;border-radius:.75rem;padding:1rem;width:min(26rem,100%);font:400 .85rem/1.4 system-ui,sans-serif">'
+            + '<h3 style="margin:0 0 .6rem;font-size:.95rem">Relay pribadi</h3>'
+            + '<label style="display:block;margin:.4rem 0 .15rem">URL relay</label><input id="relay-url" autocomplete="off" spellcheck="false" style="' + fld + '">'
+            + '<label style="display:block;margin:.5rem 0 .15rem">Token</label><input id="relay-token" type="password" autocomplete="off" style="' + fld + '">'
+            + '<p id="relay-msg" style="min-height:1.4em;margin:.5rem 0;color:#fbbf24;word-break:break-word"></p>'
+            + '<div style="display:flex;gap:.4rem;justify-content:flex-end;flex-wrap:wrap">'
+            + '<button id="relay-off" type="button" style="' + btn + '">Matikan</button>'
+            + '<button id="relay-cancel" type="button" style="' + btn + '">Tutup</button>'
+            + '<button id="relay-pair" type="button" style="' + btn + '">Pasangkan</button>'
+            + '<button id="relay-save" type="button" style="' + btn + ';background:#2563eb;color:#fff">Simpan &amp; uji</button>'
+            + '</div></div>';
+        const url = ov.querySelector('#relay-url'), tok = ov.querySelector('#relay-token'), msg = ov.querySelector('#relay-msg');
+        url.value = c.url || '';
+        tok.value = c.token || '';
+        let pasangId = 0;
+        const tutup = function () { pasangId++; ov.remove(); segarkan(); };
+        const alamat = function () { return url.value.trim().replace(/\/+$/, ''); };
+        async function simpan() {
+            const baru = { url: alamat(), token: tok.value.trim() };
+            msg.textContent = 'menguji...';
+            try {
+                const r = await fetch(baru.url + '/ping', { headers: { 'X-Relay-Token': baru.token } });
+                const j = await r.json();
+                if (r.ok && j.ok) { localStorage.setItem(KUNCI, JSON.stringify(baru)); tutup(); kabar('Relay AKTIF'); return; }
+            } catch (e) {}
+            msg.textContent = 'Relay tidak terjangkau atau token salah.';
+        }
+        ov.querySelector('#relay-cancel').addEventListener('click', tutup);
+        ov.querySelector('#relay-off').addEventListener('click', function () { localStorage.removeItem(KUNCI); tutup(); kabar('Relay dimatikan.'); });
+        ov.querySelector('#relay-save').addEventListener('click', simpan);
+        ov.querySelector('#relay-pair').addEventListener('click', async function () {
+            const punyaku = ++pasangId;
+            msg.textContent = 'meminta kode...';
+            try {
+                const r = await fetch(alamat() + '/pasang/mulai', { method: 'POST' });
+                const j = await r.json();
+                if (!(r.ok && j.ok)) throw new Error('mulai');
+                msg.textContent = 'Kode: ' + j.code + ' - di PC: node scripts/penarik-relay.mjs --pasang ' + j.code;
+                for (let i = 0; i < 150 && punyaku === pasangId; i++) {
+                    await new Promise(function (res) { setTimeout(res, 2000); });
+                    if (punyaku !== pasangId) return;
+                    const k = await fetch(alamat() + '/pasang/cek?id=' + encodeURIComponent(j.id)).then(function (x) { return x.json(); }).catch(function () { return {}; });
+                    if (k.siap && k.token) { tok.value = k.token; await simpan(); return; }
+                }
+                if (punyaku === pasangId) msg.textContent = 'Kode kedaluwarsa, minta kode baru.';
+            } catch (e) {
+                if (punyaku === pasangId) msg.textContent = 'Relay tidak terjangkau.';
+            }
+        });
+        ov.addEventListener('click', function (e) { if (e.target === ov) tutup(); });
+        document.body.appendChild(ov);
+        url.focus();
+    }
+
+    document.addEventListener('keydown', function (e) {
+        if (e.ctrlKey && e.altKey && e.shiftKey && e.code === 'KeyU') { e.preventDefault(); buka(); }
+    });
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') putar(); });
+    segarkan();
+})();
+// === END RELAY PRIBADI ===
