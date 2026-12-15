@@ -248,13 +248,13 @@ function coupleParts() {
         return {
             images: [COUPLE.together],
             who: 'the couple (the man and the woman) shown in the provided photo',
-            lock: 'Keep BOTH people EXACTLY as in the provided photo: same faces, facial features, bone structure, eye shape, nose, skin tone, hairline, body proportions and any hijab. They must be clearly recognizable as the same two people. Use the reference photo(s) ONLY for the identity of the people. Do NOT copy anything else from them: no props or objects they hold (umbrella, flowers, bag, phone), no clothing or accessories (except hijab), no background, no lighting. Keep the natural hair color exactly as in the photo. Outfits, props and setting come ONLY from the instructions below.'
+            lock: 'Keep BOTH people EXACTLY as in the provided photo: same faces, facial features, bone structure, eye shape, nose, skin tone, hairline, body proportions and any hijab. They must be clearly recognizable as the same two people. Use the photo(s) of the people ONLY for their identity. Do NOT copy anything else from them: no props or objects they hold (umbrella, flowers, bag, phone), no clothing or accessories (except hijab), no background, no lighting. Keep the natural hair color exactly as in the photo. Outfits, props and setting come ONLY from the instructions below.'
         };
     }
     return {
         images: [COUPLE.man, COUPLE.woman],
         who: 'the man from the FIRST image and the woman from the SECOND image, together as a couple',
-        lock: 'Keep BOTH people EXACTLY as in their photos: the man exactly as in the first image and the woman exactly as in the second image. Same faces, facial features, bone structure, eye shape, nose, skin tone, hairline and any hijab. They must be clearly recognizable as the same two people. Use the reference photo(s) ONLY for the identity of the people. Do NOT copy anything else from them: no props or objects they hold (umbrella, flowers, bag, phone), no clothing or accessories (except hijab), no background, no lighting. Keep the natural hair color exactly as in the photo. Outfits, props and setting come ONLY from the instructions below.'
+        lock: 'Keep BOTH people EXACTLY as in their photos: the man exactly as in the first image and the woman exactly as in the second image. Same faces, facial features, bone structure, eye shape, nose, skin tone, hairline and any hijab. They must be clearly recognizable as the same two people. Use the photo(s) of the people ONLY for their identity. Do NOT copy anything else from them: no props or objects they hold (umbrella, flowers, bag, phone), no clothing or accessories (except hijab), no background, no lighting. Keep the natural hair color exactly as in the photo. Outfits, props and setting come ONLY from the instructions below.'
     };
 }
 
@@ -280,7 +280,8 @@ const LOKASI = [
     { v: 'studio', label: 'Studio', icon: 'camera-retro', p: 'a clean professional photo studio with a seamless warm backdrop and elegant soft lighting' },
     { v: 'jepang', label: 'Jepang', icon: 'torii-gate', p: 'a traditional street in Kyoto during cherry blossom season, wooden houses and falling pink sakura petals' },
     { v: 'korea', label: 'Korea', icon: 'leaf', p: 'a romantic avenue of golden ginkgo trees in Seoul in autumn, Korean drama aesthetic' },
-    { v: 'paris', label: 'Paris', icon: 'landmark', p: 'a Parisian street with the Eiffel Tower in the background, classic cafe and cobblestones, romantic European vibe' }
+    { v: 'paris', label: 'Paris', icon: 'landmark', p: 'a Parisian street with the Eiffel Tower in the background, classic cafe and cobblestones, romantic European vibe' },
+    { v: 'sendiri', label: 'Foto sendiri', icon: 'map-location-dot', custom: true, p: 'the EXACT place shown in the LAST image (the client\'s own location photo). Recreate that place faithfully: same architecture, landmarks, layout, plants, colors and atmosphere. Do not copy any people from that photo. Place the couple naturally inside the scene with correct perspective, scale, matching light direction and realistic shadows, as if they were photographed there' }
 ];
 
 const FEATURES = [
@@ -679,7 +680,12 @@ function createFeatureTab(cfg) {
                 g.options.map(function (o) {
                     const on = g.multi ? S.sel[g.key].has(o.v) : S.sel[g.key] === o.v;
                     return '<button type="button" class="chip' + (on ? ' on' : '') + '" data-v="' + o.v + '"><i class="fas fa-' + (o.icon || 'circle') + '"></i><span>' + esc(o.label) + '</span></button>';
-                }).join('') + '</div></div>';
+                }).join('') + '</div>' +
+                (g.options.some(function (o) { return o.custom; }) ?
+                    '<div class="hidden" data-place-wrap style="margin-top:.6rem"><label class="upbox"><input type="file" accept="image/*,.heic,.heif" hidden data-slot="place">' +
+                    '<div class="ph"><i class="fas fa-map-location-dot"></i><div class="t1">Upload foto lokasi impian</div><div class="t2">Foto tempatnya saja, tanpa orang, hasilnya paling bagus</div></div><img alt="Foto lokasi"></label>' +
+                    '<button type="button" class="up-remove hidden" data-place-remove><i class="fas fa-trash"></i> Hapus foto lokasi</button></div>' : '') +
+                '</div>';
         }).join('') + '</div>';
     }
     if (fieldsAllOpt) fieldsCard();
@@ -741,6 +747,33 @@ function createFeatureTab(cfg) {
             rm.classList.add('hidden');
         });
     }
+    host.querySelectorAll('[data-place-wrap]').forEach(function (pw) {
+        const box = pw.querySelector('.upbox');
+        const inp = box.querySelector('input');
+        const rm = pw.querySelector('[data-place-remove]');
+        inp.addEventListener('change', async function () {
+            const file = inp.files && inp.files[0];
+            if (!file) return;
+            box.insertAdjacentHTML('beforeend', '<div class="busy"><div class="spinner"></div></div>');
+            try {
+                S.place = await processFile(file);
+                box.querySelector('img').src = S.place.url;
+                box.classList.add('has-image');
+                rm.classList.remove('hidden');
+            } catch (e) {
+                toast(e && e.message === 'SIZE' ? 'Ukuran foto maksimal 20 MB.' : 'Foto tidak bisa dibaca. Coba format JPG atau PNG.', 'error');
+            } finally {
+                const b = box.querySelector('.busy'); if (b) b.remove();
+                inp.value = '';
+            }
+        });
+        rm.addEventListener('click', function () {
+            S.place = null;
+            box.classList.remove('has-image');
+            box.querySelector('img').removeAttribute('src');
+            rm.classList.add('hidden');
+        });
+    });
     host.querySelectorAll('[data-group]').forEach(function (el) {
         const g = cfg.groups.find(function (x) { return x.key === el.dataset.group; });
         el.addEventListener('click', function (e) {
@@ -757,6 +790,8 @@ function createFeatureTab(cfg) {
             } else {
                 S.sel[g.key] = v;
                 el.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); });
+                const pw = el.parentElement.querySelector('[data-place-wrap]');
+                if (pw) pw.classList.toggle('hidden', !(optionOf(g, v) || {}).custom);
             }
         });
     });
@@ -789,7 +824,7 @@ function createFeatureTab(cfg) {
                     const arr = Array.from(S.sel[g.key]);
                     sel[g.key] = optionOf(g, arr[i % arr.length]);
                 } else if (S.sel[g.key] === 'acak') {
-                    if (!bags[g.key] || !bags[g.key].length) bags[g.key] = shuffle(g.options.filter(function (o) { return o.v !== 'acak'; }));
+                    if (!bags[g.key] || !bags[g.key].length) bags[g.key] = shuffle(g.options.filter(function (o) { return o.v !== 'acak' && !o.custom; }));
                     sel[g.key] = bags[g.key].pop();
                 } else {
                     sel[g.key] = optionOf(g, S.sel[g.key]);
@@ -874,6 +909,8 @@ function createFeatureTab(cfg) {
         try {
             if (cfg.input === 'couple' && !coupleReady()) { toast(COUPLE.mode === 'together' ? 'Upload dulu foto kalian berdua.' : 'Upload dulu foto pria dan foto wanita.', 'error'); return; }
             if (cfg.input === 'single' && !S.single) { toast('Upload dulu fotonya.', 'error'); return; }
+            const usePlace = (cfg.groups || []).some(function (g) { return !g.multi && (optionOf(g, S.sel[g.key]) || {}).custom; });
+            if (usePlace && !S.place) { toast('Upload dulu foto lokasi impiannya.', 'error'); return; }
             const f = readFields();
             const missing = (cfg.require || []).filter(function (k) { return !f[k]; });
             if (missing.length) {
@@ -886,7 +923,7 @@ function createFeatureTab(cfg) {
             const n = cfg.countFrom ? S.sel[cfg.countFrom].size : S.count;
             const ratio = cfg.ratioAuto && S.single ? nearestRatio(S.single.w, S.single.h) : S.ratio;
             const cp = cfg.input === 'couple' ? coupleParts() : null;
-            const imgs = cfg.input === 'couple' ? cp.images : (cfg.input === 'single' ? [S.single] : []);
+            const imgs = (cfg.input === 'couple' ? cp.images : (cfg.input === 'single' ? [S.single] : [])).concat(usePlace ? [S.place] : []);
             const imageParts = imgs.map(function (im) { return { inlineData: { mimeType: im.mime, data: im.b64 } }; });
 
             S.results = [];
