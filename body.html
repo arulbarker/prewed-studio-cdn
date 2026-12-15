@@ -1,0 +1,43 @@
+
+
+<div id="login-overlay" class="hidden">
+  <div class="login-card">
+    <div class="login-logo"><i class="fas fa-heart"></i></div>
+    <h1 class="brand-font" data-app-name>Prewed Studio AI</h1>
+    <p>Masuk dengan email yang kamu pakai saat membeli di Lynk.id.</p>
+    <form id="login-form" autocomplete="on">
+      <input id="login-email" type="email" placeholder="email@contoh.com" required>
+      <button id="login-btn" class="btn-main" type="submit"><i class="fas fa-right-to-bracket"></i><span>Masuk</span></button>
+    </form>
+    <div id="login-error" class="login-error hidden"></div>
+    <div class="login-foot">1 email untuk 1 perangkat &middot; <span data-app-version></span></div>
+  </div>
+</div>
+
+<div id="app" class="app hidden">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+      <div class="logo"><i class="fas fa-heart"></i></div>
+      <div><div class="name brand-font" data-app-name>Prewed Studio AI</div><div class="ver" data-app-version></div></div>
+      <button id="nav-close" type="button" aria-label="Tutup menu"><i class="fas fa-xmark"></i></button>
+    </div>
+    <nav class="sidebar-nav" id="sidebar-nav"></nav>
+    <div class="sidebar-foot">
+      <div class="user"><i class="fas fa-circle-user"></i><span id="user-email">-</span></div>
+      <button id="logout-btn" type="button"><i class="fas fa-right-from-bracket"></i> Keluar</button>
+    </div>
+  </aside>
+  <div id="nav-backdrop"></div>
+  <div class="main">
+    <div class="topbar">
+      <button id="nav-open" type="button" aria-label="Buka menu"><i class="fas fa-bars"></i></button>
+      <div class="title" id="topbar-title">Prewed Studio AI</div>
+    </div>
+    <div id="dev-banner" class="devbar hidden"><i class="fas fa-triangle-exclamation"></i> Mode uji: server login belum diatur, aplikasi terbuka tanpa login.</div>
+    <div class="content" id="panels"></div>
+  </div>
+</div>
+
+<div id="toast-box"></div>
+
+
